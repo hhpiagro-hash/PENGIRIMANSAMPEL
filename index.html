@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIMORAS FINAL | HPI-Agro Monitoring</title>
+    <link rel="icon" id="favicon">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .bg-hpi-green { background-color: #2e7d32; }
+        .text-hpi-green { color: #2e7d32; }
+        .tab-active { border-bottom: 3px solid #2e7d32; color: #2e7d32; }
+        
+        .row-overdue { background-color: #fff1f2 !important; border-left: 4px solid #ef4444; }
+        .row-pending { background-color: #fffbeb !important; border-left: 4px solid #f59e0b; }
+        .row-completed { background-color: #f0fdf4 !important; border-left: 4px solid #22c55e; }
+
+        #cameraModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100; align-items: center; justify-content: center; }
+        .preview-img { width: 100px; height: 100px; object-fit: cover; border-radius: 8px; border: 2px solid #ddd; }
+
+        #loginPage {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(6, 78, 59, 0.80) 0%, rgba(15, 23, 42, 0.85) 100%), 
+                        url('hpi.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .login-card {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 3rem 2rem;
+            border-radius: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 400px;
+            color: white;
+            text-align: center;
+        }
+
+        .login-input-group {
+            position: relative;
+            margin-bottom: 1.5rem;
+            text-align: left;
+        }
+
+        .login-input-group input {
+            width: 100%;
+            padding: 0.85rem 1rem 0.85rem 2.8rem;
+            background: rgba(255, 255, 255, 0.9);
+            border: none;
+            border-radius: 1rem;
+            color: #0f172a;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .login-input-group input:focus {
+            background: #ffffff;
+            box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.3);
+            outline: none;
+        }
+
+        .login-input-group i {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+        }
+
+        .btn-login {
+            width: 100%;
+            background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+            color: white;
+            font-weight: 700;
+            padding: 1rem;
+            border-radius: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 15px -3px rgba(22, 163, 74, 0.3);
+        }
+
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 20px -3px rgba(22, 163, 74, 0.4);
+            filter: brightness(1.1);
+        }
+        #labelModal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.8); z-index:110; align-items:center; justify-content:center; padding:12px; }
+        #printArea { display:none; }
+        @media print { @page { size:100mm 95mm; margin:0; } body > * { display:none !important; } body > #printArea { display:block !important; } #printArea img { width:100mm; height:95mm; display:block; break-after:page; } }
+    </style>
+</head>
+<body>
+
+<div id="loginPage">
+    <div class="login-card">
+        <div class="mb-10">
+            <div class="inline-flex items-center justify-center w-20 h-20 bg-white/10 rounded-3xl border border-white/20 mb-4 shadow-inner">
+                <img class="logo-hpi w-16 h-16 rounded-2xl" alt="Logo RAS">
+            </div>
+            <h1 class="text-3xl font-black tracking-tight leading-none">SIMORAS<span class="text-green-400">.</span></h1>
+            <p class="text-[10px] uppercase tracking-[0.3em] text-slate-300 font-bold mt-2">Research & Agronomy Services</p>
+        </div>
+
+        <div class="space-y-4">
+            <div class="login-input-group">
+                <label class="block text-[10px] font-bold uppercase mb-2 ml-1 text-slate-300 tracking-wider">Akses Pengguna</label>
+                <i class="fa-solid fa-user-shield"></i>
+                <input type="text" id="userLogin" placeholder="Username">
+            </div>
+
+            <div class="login-input-group">
+                <label class="block text-[10px] font-bold uppercase mb-2 ml-1 text-slate-300 tracking-wider">Kata Sandi</label>
+                <i class="fa-solid fa-key"></i>
+                <input type="password" id="passLogin" placeholder="••••••••">
+            </div>
+
+            <button onclick="handleLogin()" class="btn-login">
+                Masuk Sistem <i class="fa-solid fa-chevron-right ml-2 text-sm"></i>
+            </button>
+        </div>
+
+        <div class="mt-12 pt-6 border-t border-white/10">
+            <p class="text-[9px] text-slate-400 font-medium uppercase tracking-widest">
+                &copy; Protected by HPI-Agro Security System
+            </p>
+            <p class="text-[7px] text-slate-400 font-medium uppercase tracking-widest">
+                -DEPARTEMEN RAS : TOMMY@HARTONOPLANTATION.COM-
+            </p>
+        </div>
+    </div>
+</div>
+
+    <div id="cameraModal">
+        <div class="bg-white p-4 rounded-2xl max-w-md w-full mx-4 overflow-hidden shadow-2xl">
+            <h3 class="text-lg font-bold mb-4 flex items-center gap-2"><i class="fa-solid fa-camera"></i> Ambil Foto Sampel</h3>
+            <div class="relative bg-black rounded-xl overflow-hidden aspect-square mb-4">
+                <video id="video" autoplay playsinline class="w-full h-full object-cover"></video>
+                <canvas id="canvas" class="hidden"></canvas>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeCamera()" class="flex-1 py-3 bg-slate-200 font-bold rounded-xl text-slate-700">BATAL</button>
+                <button onclick="capturePhoto()" class="flex-2 bg-hpi-green text-white px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-circle-dot"></i> AMBIL FOTO
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="labelModal"><div class="bg-white p-4 rounded-2xl w-full max-w-md max-h-full overflow-auto space-y-3">
+<canvas id="labelCanvas" width="800" height="760" class="w-full border"></canvas>
+<button onclick="printBiasa()" class="w-full bg-hpi-green text-white font-bold py-3 rounded-xl">Print (printer terpasang / WiFi)</button>
+<div class="grid grid-cols-2 gap-2"><select id="btLebar" class="border rounded-lg p-2"><option value="384">Kertas 58 mm</option><option value="576">Kertas 80 mm</option><option value="800">Label 100 mm</option></select>
+<select id="btMode" class="border rounded-lg p-2"><option value="esc">Kasir (ESC/POS)</option><option value="tspl">Label (TSPL)</option></select></div>
+<button onclick="printBluetooth()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl">Print Bluetooth</button>
+<button onclick="document.getElementById('labelModal').style.display='none'" class="w-full bg-slate-200 font-bold py-3 rounded-xl">Tutup</button></div></div>
+<div id="printArea"></div>
+<nav class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-20">
+                <div class="flex items-center gap-4">
+                    <img class="logo-hpi w-14 h-14" alt="Logo RAS">
+                    <div>
+                        <span class="text-2xl font-bold tracking-tight text-hpi-green">SIMORAS</span>
+                        <p class="text-[10px] text-slate-500 uppercase tracking-widest font-semibold italic">SISTEM MONITORING RAS</p>
+                        <p class="text-[10px] text-slate-500 uppercase tracking-widest font-semibold italic">(Research and Agronomi Servis)</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 md:gap-4">
+                    <button onclick="showSection('main-input')" class="px-3 py-2 font-bold text-sm text-slate-600 hover:text-hpi-green"><i class="fa-solid fa-plus-circle mr-1"></i> Input</button>
+                    <button onclick="showSection('dashboard-view')" class="px-3 py-2 font-bold text-sm text-slate-600 hover:text-hpi-green"><i class="fa-solid fa-chart-line mr-1"></i> Dashboard</button>
+                    <button onclick="exportExcel()" class="bg-hpi-green text-white px-4 py-2 rounded-lg hover:bg-green-800 transition shadow-md text-sm font-bold">
+                        <i class="fa-solid fa-file-excel mr-1 md:mr-2"></i> <span class="hidden md:inline">Export</span>
+                    </button>
+                    <button onclick="handleLogout()" class="px-3 py-2 font-bold text-sm text-red-500 hover:bg-red-50 rounded-lg transition">
+                         <i class="fa-solid fa-right-from-bracket mr-1"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main id="main-input" class="max-w-7xl mx-auto px-4 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2 space-y-8">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                        <h3 class="font-bold text-lg text-slate-700 uppercase tracking-wide">Pendaftaran Pengiriman</h3>
+                        <input type="text" id="displayID" readonly class="bg-slate-100 border border-slate-200 text-hpi-green font-mono font-bold px-3 py-1 rounded text-sm w-40 text-center">
+                    </div>
+                    <div class="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="col-span-1 md:col-span-2">
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2 ml-1">Kategori Sampel</label>
+                            <select id="kategori" onchange="updateFormLabels()" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none font-semibold focus:ring-2 focus:ring-green-500">
+                               <option value="Pupuk">🚚 Sampel Pupuk</option>
+                               <option value="Tanah">🟤 Sampel Tanah (Agronomy)</option>
+                               <option value="Daun">🍃 Sampel Daun (Agronomy)</option>
+                           </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2 ml-1">Nama PT</label>
+                            <select id="namaPT" class="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-hpi-green font-semibold">
+                                <option value="" disabled selected>Pilih Perusahaan...</option>
+                                <option value="PSP">PT. Peniti Sungai Purun (PSP)</option>
+                                <option value="GSK">PT. Gemilang Sawit Kencana (GSK)</option>
+                                <option value="BMP">PT. Borneo Muria Plantation (BMP)</option>
+                                <option value="DSM">PT. Daya Sumber Makmur (DSM)</option>
+                                <option value="KRS">PT. Kapuas Rimba Sejahtera (KRS)</option>
+                                <option value="PAS">PT. Palma Asri Sejahtera (PAS)</option>
+                                <option value="LIP">PT. Lingkarindah Plantation (LIP)</option>
+                                <option value="SSS">PT. Saban Sawit Subur (SSS)</option>
+                                <option value="GAM">PT. Gapura Alas Makmur (GAM)</option>
+                                <option value="PMM">PT. Palma Megah Mulia (PMM)</option>
+                                <option value="GKM">PT. Global Kalimantan Makmur (GKM)</option>
+                                <option value="SML">PT. Semai Lestari (SML)</option>
+                                <option value="BHA">PT. Buana Hijau Abadi (BHA)</option>
+                                <option value="KSA">PT. Kiara Sawit Abadi (KSA)</option>
+                                <option value="TCA">PT. Triloka Cipta Armada (TCA)</option>
+                                <option value="DAP">PT. Duta Agro Prima (DAP)</option>
+                                <option value="SEP">PT. Sawit Emas Persada (SEP)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2 ml-1">Kebun / Estate</label>
+                            <input type="text" id="namaKebun" placeholder="Estate Alpha" class="w-full p-3 border border-slate-200 rounded-xl outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2 ml-1">Tanggal Kirim</label>
+                            <input type="date" id="tglKirim" class="w-full p-3 border border-slate-200 rounded-xl outline-none">
+                        </div>
+                        <div>
+                            <label id="lblPO" class="block text-xs font-bold text-slate-500 uppercase mb-2 ml-1">Nomor PO</label>
+                            <input type="text" id="noPO" placeholder="..." class="w-full p-3 border border-slate-200 rounded-xl outline-none">
+                        </div>
+                        <div class="col-span-1 md:col-span-2">
+                            <label id="lblSupplier" class="block text-xs font-bold text-slate-500 uppercase mb-2 ml-1">Supplier / Ekspedisi</label>
+                            <select id="supplier" onchange="cekLain()" class="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-hpi-green font-semibold">
+                                <option value="" disabled selected>Pilih Supplier...</option>
+                                <option value="SAP">PT.Sentana Adidaya Pratama (SAP)</option>
+                                <option value="AAP">PT. Abadi Agrosindo Persada(AAP)</option>
+                                <option value="GDN">PT. Global Digital Niaga(GDN)</option>
+                                <option value="GOA">PT. Goautama Sinarbatuah(GOA)</option>
+                                <option value="NPG">PT. Nusa Palapa Gemilang(NPG)</option>
+                                <option value="NONE">SUPPLIER BELUM TERDAFTAR</option>
+                            </select>
+<input id="supplierLain" placeholder="Ketik nama supplier" class="w-full mt-2 hidden p-3 border border-slate-200 rounded-xl outline-none">
+                        </div>
+                        <div class="md:col-span-1">
+                            <label id="lblItem" class="block text-xs font-bold text-slate-500 uppercase mb-2 ml-1">Jenis Pupuk</label>
+                            <select id="jenisItem" onchange="cekLain()" class="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-hpi-green font-semibold">
+                                <option value="" disabled selected>Pilih jenis Pupuk..</option>
+                                <option value="NPK4">NPK; 13-6-27-4 +0.65 B</option>
+                                <option value="NPK1">NPK; 7-6-34+0,65B+0,4Cu+0,4Zn</option>
+                                <option value="Cac03">CaCO3; PUPUK KAPTAN (KAPUR PERTANIAN)</option>
+                                <option value="ZnCu">ZnCu; 10-12</option>
+                                <option value="DLT">DOLOMITE</option>
+                                <option value="BRT">BORATE</option>
+                                <option value="URE">Urea</option>
+                                <option value="NONE">LAINNYA (KETIK SENDIRI)</option>
+</select>
+<input id="itemLain" placeholder="Ketik jenis pupuk / item" class="w-full mt-2 hidden p-3 border border-slate-200 rounded-xl outline-none">
+                        </div>
+                        <div>
+                            <label id="lblQty" class="block text-xs font-bold text-slate-500 uppercase mb-2 ml-1">JUMLAH SAMPEL</label>
+                            <input type="number" id="jumlah" placeholder="0" class="w-full p-3 border border-slate-200 rounded-xl outline-none">
+                        </div>
+                        
+                        <div class="md:col-span-2"><p class="font-bold text-slate-600 mb-2">Data label pengiriman</p><div class="grid md:grid-cols-2 gap-3"><input id="lTujuan" placeholder="Kode tujuan, mis. TJBT" class="w-full p-3 border border-slate-200 rounded-xl outline-none"><input id="lPenerima" placeholder="Nama / perusahaan penerima" class="w-full p-3 border border-slate-200 rounded-xl outline-none"><input id="lAlamat" placeholder="Alamat tujuan lengkap" class="w-full p-3 border border-slate-200 rounded-xl outline-none"><input id="lEkspedisi" placeholder="Jasa ekspedisi" class="w-full p-3 border border-slate-200 rounded-xl outline-none"><input id="lBerat" placeholder="Berat (kg)" class="w-full p-3 border border-slate-200 rounded-xl outline-none"><input id="lDimensi" placeholder="Dimensi, mis. 30x35x30 cm" class="w-full p-3 border border-slate-200 rounded-xl outline-none"><input id="lKoli" placeholder="Jumlah koli (label dicetak per koli)" class="w-full p-3 border border-slate-200 rounded-xl outline-none"><input id="lBiaya" placeholder="Total biaya (Rp)" class="w-full p-3 border border-slate-200 rounded-xl outline-none"></div></div>
+<div class="md:col-span-2 space-y-2">
+                            <label class="block text-xs font-bold text-slate-500 uppercase ml-1">Lampiran Foto Sampel</label>
+                            <div class="flex flex-wrap items-center gap-4 p-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl">
+                                <button type="button" onclick="openCamera()" class="bg-white border border-slate-200 text-slate-600 px-4 py-3 rounded-lg font-bold hover:bg-slate-100 flex items-center gap-2">
+                                    <i class="fa-solid fa-camera"></i> Kamera
+                                </button>
+                                <button type="button" onclick="document.getElementById('fileInput').click()" class="bg-white border border-slate-200 text-slate-600 px-4 py-3 rounded-lg font-bold hover:bg-slate-100 flex items-center gap-2">
+                                    <i class="fa-solid fa-image"></i> Galeri / File
+                                </button>
+                                <input type="file" id="fileInput" accept="image/*" class="hidden" onchange="handleFileSelect(event)">
+                                <div id="photoPreviewContainer" class="hidden">
+                                    <img id="photoPreview" class="preview-img" src="" alt="Preview">
+                                </div>
+                                <p id="photoStatus" class="text-xs text-slate-400 font-medium">Belum ada foto.</p>
+                            </div>
+                        </div>
+
+                        <button onclick="simpanData()" class="md:col-span-2 bg-hpi-green text-white font-bold py-4 rounded-xl hover:bg-green-800 transition shadow-lg mt-4 uppercase">
+                            KONFIRMASI PENGIRIMAN
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-1 space-y-6">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-6 border-b border-slate-100 bg-orange-50 text-orange-700 font-bold">
+                        <i class="fa-solid fa-check-double mr-2"></i> Konfirmasi Penerimaan
+                    </div>
+                    <div class="p-6 space-y-4">
+                        <input type="text" id="verifyID" placeholder="INPUT ID RAS..." class="w-full p-4 border border-slate-200 rounded-xl focus:ring-2 focus:ring-orange-500 outline-none uppercase font-bold text-center text-lg text-orange-600">
+                        <button type="button" onclick="scanKamera()" class="w-full border border-orange-300 text-orange-700 font-bold py-3 rounded-xl">Scan barcode dengan kamera</button>
+<div id="reader"></div>
+<p id="scanInfo" class="text-xs text-slate-500">Scanner USB: arahkan ke barcode, ID terisi otomatis.</p>
+<input type="date" id="tglTerimaAktual" class="w-full p-3 border border-slate-200 rounded-xl outline-none">
+                        <input type="text" id="penerima" placeholder="Nama Penerima" class="w-full p-3 border border-slate-200 rounded-xl outline-none">
+                        <input type="password" id="sandi" placeholder="Sandi Verifikasi" class="w-full p-3 border border-slate-200 rounded-xl outline-none text-center">
+                        <button onclick="prosesVerifikasi()" class="w-full bg-amber-400 text-slate-900 font-bold py-4 rounded-xl hover:bg-amber-500 transition shadow-md">
+                            VERIFIKASI PENERIMAAN
+                       </button>
+                    </div>
+                </div>
+
+                <div class="bg-[#0f172a] text-white rounded-2xl shadow-lg p-6 border border-slate-700">
+                    <h3 class="text-lg font-bold mb-4 flex items-center gap-2"><i class="fa-solid fa-circle-info text-blue-400"></i> Panduan</h3>
+                    <ul class="space-y-3 text-[13px] text-slate-300">
+                        <li><i class="fa-solid fa-check text-green-500 mr-2"></i> No. PO harus sesuai dengan supplier.</li>
+                        <li><i class="fa-solid fa-check text-green-500 mr-2"></i> Ambil foto packingan dengan melihatkan kode regis pengiriman #RAS/2026/....</li>
+                        <li><i class="fa-solid fa-check text-green-500 mr-2"></i> Pastikan berat sampel pupuk 250 gram untuk 1 sampel.</li>
+                        <li><i class="fa-solid fa-check text-green-500 mr-2"></i> Masukkan nama yang sesuai pada pilihan supplier.</li>
+                        <li><i class="fa-solid fa-check text-green-500 mr-2"></i> 1 sampel pupuk mewakili 20.000 Mt.</li>
+                        <li><i class="fa-solid fa-check text-green-500 mr-2"></i> Pastikan Sampel tersegel dan tertutup rapat.</li>
+                    </ul>
+                    <button onclick="hapusSemuaData()" class="mt-6 w-full text-[10px] text-red-400 hover:text-red-500 font-bold uppercase tracking-widest text-center">
+                        <i class="fa-solid fa-trash-can mr-1"></i> Reset Database
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-12">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                <div class="flex gap-6 border-b border-slate-200 w-full md:w-auto">
+                    <button onclick="switchTab('Pupuk')" id="tabPupuk" class="pb-2 px-2 font-bold text-sm transition tab-active">🚚 PUPUK</button>
+                    <button onclick="switchTab('Tanah')" id="tabTanah" class="pb-2 px-2 font-bold text-sm transition text-slate-400">🟤 TANAH</button>
+                    <button onclick="switchTab('Daun')" id="tabDaun" class="pb-2 px-2 font-bold text-sm transition text-slate-400">🍃 DAUN</button>
+                </div>
+                <input type="text" id="searchInput" onkeyup="renderTable()" placeholder="Cari ID atau Kebun..." class="pl-4 pr-4 py-3 bg-white border border-slate-200 rounded-xl text-sm w-full md:w-72 shadow-sm outline-none focus:border-hpi-green">
+            </div>
+            <div class="bg-white rounded-2xl shadow-md border border-slate-100 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-400 font-bold uppercase text-[10px] tracking-widest">
+                            <tr>
+                                <th class="px-6 py-5">Identitas</th>
+                                <th class="px-6 py-5">Tgl Kirim</th>
+                                <th class="px-6 py-5">Ref / Unit</th>
+                                <th class="px-6 py-5 text-center">Qty</th>
+                                <th class="px-6 py-5">Foto</th>
+                                <th class="px-6 py-5">Status</th>
+                                <th class="px-6 py-5">Penerimaan</th>
+                           </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <main id="dashboard-view" class="max-w-7xl mx-auto px-4 py-8 hidden">
+        <h2 class="text-3xl font-extrabold text-slate-800 mb-6">Operational Dashboard</h2>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm border-b-4 border-b-blue-500">
+                <p class="text-xs font-bold text-slate-400 uppercase">Total Pengiriman</p>
+                <h3 id="statTotal" class="text-4xl font-black text-slate-800 mt-2">0</h3>
+            </div>
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm border-b-4 border-b-red-500">
+                <p class="text-xs font-bold text-red-500 uppercase">Overdue (>3 Hari)</p>
+                <h3 id="statOverdue" class="text-4xl font-black text-red-600 mt-2">0</h3>
+            </div>
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm border-b-4 border-b-amber-500">
+                <p class="text-xs font-bold text-amber-600 uppercase">Total Pending</p>
+                <h3 id="statPending" class="text-4xl font-black text-amber-600 mt-2">0</h3>
+            </div>
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm border-b-4 border-b-green-500">
+                <p class="text-xs font-bold text-green-600 uppercase">Selesai Diterima</p>
+                <h3 id="statDiterima" class="text-4xl font-black text-green-700 mt-2">0</h3>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
+                <h4 class="font-bold text-slate-700 mb-6">Komposisi Sampel</h4>
+                <div class="h-72"><canvas id="chartJenis"></canvas></div>
+            </div>
+            <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
+                <h4 class="font-bold text-slate-700 mb-6">Tren Penerimaan</h4>
+                <div class="h-72"><canvas id="chartBulan"></canvas></div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="max-w-7xl mx-auto px-4 py-10 border-t border-slate-200 text-center text-slate-400 text-[10px] uppercase tracking-widest">
+        &copy; 2026 Departemen Research and Agronomy Services HPI-Agro |
+         <span class="text-0.5xl font-bold tracking-tight text-hpi-green">TOMMY RAS : tommy@hartonoplantation.com</span>
+    </footer>
+
+<script>
+    // --- AUTH LOGIC ---
+    const APP_USER = "admin";
+    const APP_PASS = "hpi2026"; 
+
+    function checkAuth() {
+        const isLoggedIn = localStorage.getItem('SIMORAS_SESSION');
+        if (isLoggedIn === 'true') {
+            document.getElementById('loginPage').style.display = 'none';
+        } else {
+            document.getElementById('loginPage').style.display = 'flex';
+        }
+    }
+
+    function handleLogin() {
+        const user = document.getElementById('userLogin').value;
+        const pass = document.getElementById('passLogin').value;
+
+        if (user === APP_USER && pass === APP_PASS) {
+            localStorage.setItem('SIMORAS_SESSION', 'true');
+            alert("Login Berhasil!");
+            checkAuth();
+        } else {
+            alert("Username atau Password Salah!");
+        }
+    }
+
+    function handleLogout() {
+        if (confirm("Apakah Anda yakin ingin keluar?")) {
+            localStorage.removeItem('SIMORAS_SESSION');
+            location.reload();
+        }
+    }
+
+    // --- STATE ---
+    let database = JSON.parse(localStorage.getItem('SIMORAS_DB')) || [];
+    let counter = parseInt(localStorage.getItem('SIMORAS_COUNTER')) || 1;
+    let currentTab = 'Pupuk';
+    let chart1, chart2;
+    let capturedPhotoData = null;
+    let stream = null;
+
+    window.onload = () => {
+        checkAuth();
+        
+        const today = new Date().toISOString().split('T')[0];
+        if(document.getElementById('tglKirim')) document.getElementById('tglKirim').value = today;
+        if(document.getElementById('tglTerimaAktual')) document.getElementById('tglTerimaAktual').value = today;
+        
+        updateID();
+        renderTable();
+    };
+
+    function syncStorage() {
+        localStorage.setItem('SIMORAS_DB', JSON.stringify(database));
+        localStorage.setItem('SIMORAS_COUNTER', counter.toString());
+    }
+
+    // --- KAMERA & FOTO ---
+    let camReq = 0;
+    async function openCamera() {
+        closeCamera();
+        const req = ++camReq, video = document.getElementById('video');
+        document.getElementById('cameraModal').style.display = 'flex';
+        try {
+            let st;
+            try { st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); }
+            catch (e) { st = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+            if (req !== camReq) return st.getTracks().forEach(t => t.stop());
+            stream = st; video.muted = true; video.srcObject = st; await video.play();
+        } catch (err) {
+            if (req !== camReq) return;
+            closeCamera();
+            alert("Kamera langsung tidak bisa dibuka (cek izin kamera & HTTPS). Gunakan kamera bawaan / pilih file.");
+            const f = document.getElementById('fileInput');
+            f.setAttribute('capture', 'environment'); f.click();
+        }
+    }
+    function closeCamera() {
+        camReq++;
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        stream = null;
+        document.getElementById('video').srcObject = null;
+        document.getElementById('cameraModal').style.display = 'none';
+    }
+    function simpanFoto(src, w, h) {
+        const k = Math.min(1, 800 / Math.max(w, h)), c = document.getElementById('canvas');
+        c.width = w * k; c.height = h * k;
+        c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+        capturedPhotoData = c.toDataURL('image/jpeg', 0.6);
+        document.getElementById('photoPreview').src = capturedPhotoData;
+        document.getElementById('photoPreviewContainer').classList.remove('hidden');
+        document.getElementById('photoStatus').innerText = "Foto siap disimpan";
+    }
+    function capturePhoto() {
+        const v = document.getElementById('video');
+        if (!v.videoWidth) return alert("Kamera belum siap, tunggu sebentar.");
+        simpanFoto(v, v.videoWidth, v.videoHeight); closeCamera();
+    }
+    function handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const im = new Image(), url = URL.createObjectURL(file);
+        im.onload = () => { simpanFoto(im, im.width, im.height); URL.revokeObjectURL(url); };
+        im.onerror = () => alert("File bukan gambar yang didukung.");
+        im.src = url; event.target.value = '';
+    }
+
+    // --- LOGIC ---
+    function updateID() {
+        document.getElementById('displayID').value = "#RAS/2026/" + counter.toString().padStart(4, '0');
+    }
+
+    function updateFormLabels() {
+        const kat = document.getElementById('kategori').value;
+        const labels = {
+            'Pupuk': { po: "Nomor PO", item: "Jenis Pupuk", qty: "Qty (Bag)", sup: "Supplier/Ekspedisi" },
+            'Tanah': { po: "No. Pengantar", item: "Blok / Titik", qty: "Qty (Kantong)", sup: "Pembawa Sampel" },
+            'Daun': { po: "No. Pengantar", item: "Blok / Titik", qty: "Qty (Amplop)", sup: "Pembawa Sampel" }
+        };
+        const config = labels[kat];
+        document.getElementById('lblPO').innerText = config.po;
+        document.getElementById('lblItem').innerText = config.item;
+        document.getElementById('lblQty').innerText = config.qty;
+        document.getElementById('lblSupplier').innerText = config.sup;
+    }
+
+    function simpanData() {
+        const pt = document.getElementById('namaPT').value;
+        const pilih = (sel, lain) => V(sel) === 'NONE' ? V(lain).trim() : V(sel);
+        if (V('supplier') === 'NONE' && !V('supplierLain').trim()) return alert("Ketik nama supplier!");
+        if (V('jenisItem') === 'NONE' && !V('itemLain').trim()) return alert("Ketik jenis pupuk!");
+        if(!pt) return alert("Pilih PT!");
+        
+        const data = {
+            id: document.getElementById('displayID').value,
+            kategori: document.getElementById('kategori').value,
+            tglKirim: document.getElementById('tglKirim').value,
+            noPO: document.getElementById('noPO').value || '-',
+            ptMurni: pt,
+            ptKebun: pt + " - " + (document.getElementById('namaKebun').value || 'Unspecified'),
+            supplier: pilih('supplier','supplierLain') || '-',
+            item: pilih('jenisItem','itemLain') || '-',
+            label: Object.fromEntries(['Tujuan','Penerima','Alamat','Ekspedisi','Berat','Dimensi','Koli','Biaya'].map(k => [k, V('l'+k).trim()])),
+            qty: document.getElementById('jumlah').value || 0,
+            foto: capturedPhotoData,
+            status: 'PENDING',
+            tglTerima: '-',
+            penerima: '-',
+            bulanTerima: null
+        };
+
+        database.push(data);
+        counter++;
+        try { syncStorage(); }
+        catch (e) { database.pop(); counter--; return alert("Penyimpanan browser penuh. Export Excel dulu, lalu kosongkan data lama."); }
+        updateID();
+        renderTable();
+        alert("Data Berhasil Disimpan!");
+        cetakLabel(data.id);
+        
+        // Reset Form
+        capturedPhotoData = null;
+        document.getElementById('photoPreviewContainer').classList.add('hidden');
+        document.getElementById('photoStatus').innerText = "Belum ada foto.";
+        ['noPO', 'namaKebun', 'supplier', 'jenisItem', 'jumlah', 'supplierLain', 'itemLain', 'lTujuan', 'lPenerima', 'lAlamat', 'lEkspedisi', 'lBerat', 'lDimensi', 'lKoli', 'lBiaya'].forEach(id => {
+            document.getElementById(id).value = "";
+        });
+        document.getElementById('namaPT').selectedIndex = 0;
+        cekLain();
+    }
+
+    function prosesVerifikasi() {
+        const id = bacaID(V('verifyID'));
+        if(document.getElementById('sandi').value !== "RAS01") return alert("Sandi Salah!");
+        
+        const idx = database.findIndex(i => i.id === id);
+        if(idx === -1) return alert("ID Tidak Ada!");
+
+        if(database[idx].status === "DITERIMA") return alert("Paket ini sudah diverifikasi.");
+        const tgl = document.getElementById('tglTerimaAktual').value;
+        database[idx].status = "DITERIMA";
+        database[idx].tglTerima = tgl;
+        database[idx].penerima = document.getElementById('penerima').value || "Admin";
+        database[idx].bulanTerima = new Date(tgl).toLocaleString('id-ID', { month: 'long' });
+
+        syncStorage();
+        renderTable();
+        alert("Paket Telah Diterima!");
+        ['verifyID', 'penerima', 'sandi'].forEach(id => document.getElementById(id).value = "");
+    }
+
+    function renderTable() {
+        const key = document.getElementById('searchInput').value.toLowerCase();
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = "";
+        const hariIni = new Date();
+
+        database.filter(i => i.kategori === currentTab && (i.id.toLowerCase().includes(key) || i.ptKebun.toLowerCase().includes(key)))
+        .reverse().forEach(i => {
+            const isPending = i.status === 'PENDING';
+            const selisih = Math.floor((hariIni - new Date(i.tglKirim)) / (1000 * 60 * 60 * 24));
+            let rowClass = !isPending ? "row-completed" : (selisih > 3 ? "row-overdue" : "row-pending");
+            
+            tbody.innerHTML += `
+                <tr class="${rowClass} border-b border-slate-50 transition hover:brightness-95">
+                    <td class="px-6 py-4 font-black text-slate-700">${i.id}<button onclick="cetakLabel('${i.id}')" class="block mt-1 text-xs text-green-700 underline">Cetak label</button></td>
+                    <td class="px-6 py-4 font-semibold text-slate-500">${i.tglKirim}</td>
+                    <td class="px-6 py-4">
+                        <span class="block font-bold text-slate-800 text-xs md:text-sm">${esc(i.ptKebun)}</span>
+                        <span class="text-[10px] text-slate-400 uppercase">Ref/PO: ${esc(i.noPO)}</span>
+                    </td>
+                    <td class="px-6 py-4 text-center font-bold">${i.qty}</td>
+                    <td class="px-6 py-4">
+                        ${i.foto ? `<img src="${i.foto}" class="w-10 h-10 rounded border border-slate-200 cursor-zoom-in" onclick="const w=window.open();w.document.body.appendChild(w.document.importNode(this,false)).className=''">` : '-'}
+                    </td>
+                    <td class="px-6 py-4 text-[10px] font-black">${i.status}</td>
+                    <td class="px-6 py-4 text-[11px]">
+                        ${!isPending ? `<b class="text-green-700">${i.tglTerima}</b><br>${esc(i.penerima)}` : 'Menunggu...'}
+                    </td>
+                </tr>`;
+        });
+    }
+
+    function showSection(id) {
+        document.getElementById('main-input').classList.add('hidden');
+        document.getElementById('dashboard-view').classList.add('hidden');
+        document.getElementById(id).classList.remove('hidden');
+        if(id === 'dashboard-view') updateDashboard();
+    }
+
+    function switchTab(k) {
+        currentTab = k;
+        ['Pupuk', 'Tanah', 'Daun'].forEach(t => {
+            document.getElementById('tab' + t).className = (t === k) ? "pb-2 px-2 font-bold text-sm transition tab-active" : "pb-2 px-2 font-bold text-sm transition text-slate-400";
+        });
+        renderTable();
+    }
+
+    function updateDashboard() {
+        const filtered = database;
+        const hariIni = new Date();
+
+        document.getElementById('statTotal').innerText = filtered.length;
+        document.getElementById('statPending').innerText = filtered.filter(i => i.status === 'PENDING').length;
+        document.getElementById('statDiterima').innerText = filtered.filter(i => i.status === 'DITERIMA').length;
+        document.getElementById('statOverdue').innerText = filtered.filter(i => i.status === 'PENDING' && Math.floor((hariIni - new Date(i.tglKirim))/(1000*60*60*24)) > 3).length;
+
+        if(chart1) chart1.destroy();
+        if(chart2) chart2.destroy();
+
+        chart1 = new Chart(document.getElementById('chartJenis'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Pupuk', 'Tanah', 'Daun'],
+                datasets: [{
+                    data: [
+                        filtered.filter(i => i.kategori === 'Pupuk').length,
+                        filtered.filter(i => i.kategori === 'Tanah').length,
+                        filtered.filter(i => i.kategori === 'Daun').length
+                    ],
+                    backgroundColor: ['#2e7d32', '#795548', '#fbc02d']
+                }]
+            },
+            options: { maintainAspectRatio: false }
+        });
+
+        const bulanMap = {};
+        filtered.filter(i => i.status === 'DITERIMA').forEach(i => {
+            bulanMap[i.bulanTerima] = (bulanMap[i.bulanTerima] || 0) + 1;
+        });
+
+        chart2 = new Chart(document.getElementById('chartBulan'), {
+            type: 'bar',
+            data: {
+                labels: Object.keys(bulanMap),
+                datasets: [{ label: 'Selesai', data: Object.values(bulanMap), backgroundColor: '#3b82f6' }]
+            },
+            options: { maintainAspectRatio: false }
+        });
+    }
+
+    function exportExcel() {
+        if(!database.length) return alert("Kosong!");
+        const exportData = database.map(({foto, ...rest}) => ({...rest}));
+        const ws = XLSX.utils.json_to_sheet(exportData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Data");
+        XLSX.writeFile(wb, "SIMORAS_2026.xlsx");
+    }
+
+    function hapusSemuaData() {
+        if(confirm("Hapus semua data permanen?")) {
+            localStorage.clear();
+            location.reload();
+        }
+    }
+</script>
+
+<script>
+const LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCADwAPADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9UOlFFFABRz2oooADQTmiigApc9aSigAooooAM0ZoooAKOlFFABnmjPajFFABR3o4xRQAd6KKKACj60UZoAKKBRQAUUUUAFFFFABSikpRQAlFFFABRRRQAUUUUAFFFFABRRRQAfhR1oooAKOnFHaigAFHaiigAoopcUAJRXlvxo/aX+H/AMBrIt4o1pBqTLui0izxNeS+mIwflB/vMQPevgP4y/8ABSrx741M1n4KtovBWlNlfPGJ75x67yNsf/ARkf3qlySOCvjaOH0k7vsj9Rp9Ts7a9t7OW7gju7gMYbd5AJJMDJ2rnJwOTirFfC//AATT8Bajr9r4m+LXie8utX1fUJW0uwvL+ZppREpDTsGYk/M+1f8Atma+6Kad1c3w9V1qaqNWuAo7UUUzoCiiigAooooAKBRQKACjFFFABS54pKKADGBRRRQAUdKKKACiiigAooooAKKWkoAKOtFc18RviP4f+E/hC/8AE3ifUI9O0qzXLO3LSN/DGi9WdjwFHWgTairvY2dZ1nT/AA5pN1qeq3sGnadaRmWe6uZBHHEg6lmPAFfnh+0v/wAFJbzU3u/D3wnLWNkCY5fEs8eJpex+zo33B/tsN3oF614D+1B+1x4m/aO1t7d2k0fwdbybrLRI34bHSScj77+3Re3cnwY1jKfY+WxeZSneFHRd+rLOpaneazqFxfahdz319cOZJrm5kMkkjHqWZskn61Wd8ITjJAoJrZ8EaSNf8a+HdMI3Le6lbWxHqHlVT/OszwkuZn7afs7eA0+GnwO8FeHFjEctppkTXAAxmdx5kp/77dq9FpFUIoVRhVGAB2pa6j9EhFQioroFFLSd6Cwoo49aKACiiigAxRmiigAooooAKKKKAA9aKKKACvmb9sf9q5v2cr/wLaWKLdXWoagLrUbfALHTo/lkA9GYsNp9UNfTIr8Yf22Piafil+0b4pvIpvN07S5f7Is8HKiOAlWI9mk8xvxqZOyPMzDEOhSvF6s/Y7w94g0/xXoWn6zpV0l7pl/AlzbXEZyskbgFSPwNaFfmx/wTs/asi8LXkXws8V3gi0q8lJ0O8nb5bedjk2zE9FcnK+jEj+IY/SemndHThsRHE01NfMKDRRTOoKKKBQBleLPFeleBvDWpa/rl7Hp+k6dA1xc3MpwqIP5nsAOSSAK/G39qb9pvWf2kPG7XcplsfC9i7JpOlFuI06ebIBwZWHU9h8o6ZPtH/BRn9paTx14vb4baBdH/AIR7RJs6lLC3y3d4P4D6rF0x/fz/AHRXxXWMpX0Pk8yxjqS9jB6LfzYtOxnim0oyD1rM8MNprsfgq6x/GXwGz42rr9gTn/r4SuPOa0PDeqnQfEmkamDg2V7BdZ/3JFb+lBUXaSZ/QB3NFR21zHeW0NxEweKVBIjDuCMg1JXUfowUZoooAKOtFFABS0lFABRRjmgUAB4yKKKKACijOKKACijNAFAHH/GHxunw2+FXizxQ7BW0vTZ7mPPeQIdg/Fio/GvwflmkuJXlmcyTSMXdz1Zick/nX6yf8FKvGJ8N/s3TaZHJsm13U7ey2jqY1Jmb/wBFAfjX5M1jN62Pk82qc1WMOy/MASrAqSrA5BBwQa/Sn9iX9uiDxTa6f8P/AIi34g16MLBpuuXL4S+HRYpWPSXsGPD/AO99781zg9KTHFQnY83D4meGnzQ+aP6EzmkxX5d/su/8FD9Y+HEdp4Z+Iv2nxF4bjCxW+qp897ZL0AbP+uQe/wAwHQtwK/SXwR488O/Enw/BrnhjWLTW9Km+5cWkgYA/3WHVWHdSAR6VummfZYfFU8SrwevY368d/az+NY+BHwS1rX7eRV1q4AsNKU9TcyAhWx/sAM//AADHevYq/L//AIKg/E5/EXxX0bwXBLmy8PWYnmQHg3M4Dc/SMJj/AHzRJ2RONr+woOS32R8XzTSXM0ks0jSzSMXeRzlmYnJJPck803FHSjNc58KAOKM8UlL2oAUDIpHG4EdulJRQB+2P7IXxDX4m/s6eCtWMolvILJdPu+eRNB+6bPudob/gQr2Kvzc/4Jc/GJdK8Sa/8Nr+fbDqa/2npoY8eeigTIPdkCt/2zNfpHiuiLuj7vB1vbUIy67P5BS4NJ1oqjtCjqKKKADNFFFAAcUopKKACijFFAC9KQUUUAFFFFAH55/8FYPEpM/w78Pq3AW7v5F/79xof/Q6/Pk19ff8FQNaOo/tCabYhsrp+hQJt9GeWVz+hWvkHNc8tz4bHy5sTNhyKMk0p6daTOKk4Axmut+G/wAV/F3wg11dX8Ia7daLecbxC2Yph/dkjOVcezA1ya0U7lRk4u8XZn6RfBH/AIKgaPqwttM+JukNo12cJ/bWlo0tqx/vSRcun/Adw9hXcfED9jj4P/tU3OoeOfDXii4XVNUcSzarpN6t3A8m0KN8T52kAAbQUxivykxW54O8d+Ivh5qy6n4Y1u/0G/H/AC3sJ2iLezAcMPY5FWpdGerDMHOPJiI8y/E+lfip/wAE2vif4GWW68ONZ+ONPTJxYt5F2B7wucH6KzH2r5c1vQdS8M6nLp2safdaVqEJxJaXsLQyp9VYAivs74Qf8FQPFfh9oLL4g6NB4nshhW1GwC214o9Sn+rf8Nn1r660zxH8Df21vDH2dk03xJKkeTZXieRqVl7jpImP7yEqfU0cqexr9Uw2J/3edn2f9f5n40UV9p/tFf8ABN7xD4Diutc+HU9x4r0VMvJpUoH2+3X/AGcYEwHsA3s3Wvi6SN4ZXjkRo5EYo6OMMrA4IIPQj0qGrbnl1qFShLlqKw2nBcUg607NI5zY8F+MNS+H/i/R/Eujy+RqmlXSXdu56FlOdp9iMgjuCa/cn4SfE3SvjD8OtD8XaM4NnqUAkaPOWhkHEkTe6sCp+ma/B38K+wP+Cd37R/8AwrPx+fAeuXWzw14kmUWzyNhLS+OAp9lk4Q/7QQ+tXB2dj2MtxPsanJLaX5n6o0UUVufYBRRR3oAKKKBQAvSkFFFABSmko7UABooo60AFFFAoA/Hn/goNqX9oftXeLVzkW0Nnbj2xbRk/qxr5zyMYr2z9ta6N3+1R8RWP8N/HH+CwRj+leJVztanwGJd6035v8woooqbHMKDil60nSkoAcc02l6mlx6U0A2rmj6xf+H9UttS0u9uNO1G2YPBd2krRyxt6qykEVU6V0HgH4f8AiH4oeKbXw74W0qfWNYuclLeED5VHV2Y8Ko7sxAplRTbXLufb/wCzP/wUluLaS08O/Fo+fbkrHF4nt48OnYfaY1HI/wBtRn1U8mva/wBpj9jTwj+0noZ8W+Ebiy0zxZPCJ7fVLRg1pqakZAm25Bz2lHI77hxX5Sa9oOo+F9avdH1azm07VLKUw3NrcIUkicdQQa98/ZO/bE139nbWYtM1Bp9Y8B3EmbnTM7ntSTzNb56HuU6N7HmqUujPYo41TXsMWrrv1R4d408Fa58O/E9/4e8R6dNpWsWL7JraYcj0YHoykchhwR0rGGTX7DftA/AXwf8Atj/C2x17Qb20bWfs3n6Hr8P3XU8+TLjkxk8EHlGycZBB/I/xV4W1XwR4j1HQddspNN1fT5mgubWUfMjD+YPUEcEEEdaUk0cmLwjw0rrWL2ZknIoVmVgysUcHIZTgg9iD2ozmkI5qTgP2T/Yp+P3/AAvn4O2s2oTiTxPohXT9VBPzSMF/dz/9tFGT/tB/Svf6/Gz9iH41t8GPjtpMl3ceVoGuFdK1FWbCKHYeVKf9x8c/3Wb1r9lDW8XdH22AxHt6KvutGJR+FGaXNUekJRRiigAooooAKKKXFACGijNFAAaKKKAPxS/bLQp+1J8SAev9pg/nFGa8Zr339u7Tzp37VvjwEYE0ttOPo1tEf8a8CrB7nwGI0rTXm/zCiit7UPCVzZ+D9H8SJmbTr+eezaQDiK5i2loz9Y3jceuT/dNI50m9jCxRRnFHWpEGeKUnim17H+zV+zB4n/aS8UfZdMU6d4dtHX+0tblTMcA67EH8chHRe3U4HUSuaQhKpJRgrtnO/BD4F+Kvj94yj8P+GLTcFw15qEwIt7KM/wAcjfnhRyx6d8fr7+z3+zh4U/Z08JrpegwfadSnUHUNYnQfaLxx6n+FAc7UHA9zknofhJ8IPC/wS8HW3hvwrp62VlF80srfNNcyY5klfqzH8h0AAAFdpXRGNj7DB4GOGXNLWX5eh83ftdfseaR+0Nor6tpQg0nx5aRYtr8jCXijpDPjqP7r9V9xxX5K+KvCmr+B/EV/oWvafNper2MhiuLWdcMjD+YI5BHBBBFfv3XgH7V/7JeiftHeHftEPlaV4zsoyLDVdvEg6+TNjloyeh6qTkdwVKN9UY47AKt+8p/F+f8AwT4V/YX/AGrJPgh4xj8L+ILtj4I1qcK7SNldOuGwBMPRDwHH0bsc/Tv/AAUN/Zmh+Ivgt/iN4etA/ifRIN16kC5N9ZDknjq8YywPddw9K/NXxt4J1v4deJ7/AMPeItOl0vV7GQxzW0w5HowPRlI5DDgiv07/AOCd37QB+Kfwxm8Ga7ci68ReGo1iQzHc9zYn5Y2OepT/AFZ9tmetTF9Gefg6iqxeDrfLyPynznn1pccZr279sP4JD4GfHDWNJtYvL0PUf+JnpYA4WCQnMY/3HDL9AvrXiIrN72PFqQdObhLdCHPuD6iv23/ZP+KDfF74AeEtfnl83URbfYr45yTcQny3J922hv8AgVfiURmv0d/4JSeMGufCvjrwrJJn7HeQalAhPQSoUfH4xL+dXDRnq5XU5K/J/Mj70o60UVsfXhRiiigAooooAKKKKACiig/rQAUdaKKAPye/4KZaA2lftJ/btuE1PRrWcH1KF4j/AOgCvk2v0O/4Ku+DyY/AHipE4VrnS5n9MhZYx+ktfnngVzyWp8NjocmJmvn94gGa+iv2SdN074q2vjH4N6vPHbHxPajUNEupRxbapbKxRvo0ZdW9QuPSvnYcHFavhXxRqPgjxPpPiDSJzb6npl1Hd20g7OjAjPscYI7gmktzmpTUJqT26+nUi8ReH9Q8Ja/qOiavavZarp8721zbyDmORTgj/A9xg1m195ftf/C7Tv2gvhRon7QfgO2V5pbJT4gsoeXCoNrSED+OFgUb1UA9Fr5s/Zv+Gngjx34sF18RfGul+E/CtiwaaC4uhHdXx6+XGOqr/ef8BzyG1Z2NquGlCr7NbPZ+R0n7KH7IWvftHa4L2587R/BFnKBeartw05HWGDPBf1bovfJwD+uXgXwJoPw18L2Ph3w1p0OlaRZJsit4R+bMerMTyWPJPWrPhTRdH8O+G9N03QLS3sNFt4ESzt7RQsSR4yu0e/XPfOa1a2UbH1uEwkMNHTVvdhRRR3qjvCjpR1AoFAHhP7VX7Kuh/tIeFiQItM8YWMZ/s3V9n4+TLjloyfxUnI7g/mp8GvEev/slftL6U/iSzn0q5sboafq1q/8AFaykK7A9GXGJFI4O0EV+0WcV8t/t2/Cb4bePvBNpd+K/EWl+DPFMYeLRdav38tZWA3GCTu0Zzn1UnI7gw11PIxuFUv39PSS/E5X/AIKdfDSLxP8AB/SfGdtGJLzw9eKkkqDraz4Q8+gcRH8TX5eY59K/Xrw4ZPjh+wbLaXs0N9qE3hq4sZZYJRKklzbKyBgw4bLwq2ffNfkIj7kUnuM1ElfU8bM4p1I1V9pDiMV9k/8ABLPVWtfjl4jsc4S80F2I90nix+jGvjXHFfWv/BMVWb9o+6I6LoN0Wx/10hqY7nJgnbEQ9T9W6OlFFdB92FBzRRnNABRRmjnjFABRRRQAdqKKKACiiigD5/8A27fh03xF/Zq8TxwRGa+0cJrFuqjJzCcyY/7ZGSvxv69K/oKvLSHULSe1uY1mt50aKSNxkMrDBB+oNfhj8efhfcfBn4ueJvCEysIrC6b7K7D/AFls/wA8LfihX8Qaymup8xm9K0o1V6HB0h5FHTvQTmsj54+v/wDgnl+0VB8PvGU/w78STIfC3ieTbbtcHMdveMNoBB42SjCH/aC+prm/24P2U5/gJ4ufXNAtmPgbWZW+ylASLCYgk27HsvUoT1GR1Xn5lBKEMpKsOQQcEGv1A/ZL+O2g/tYfCbUPhX8RhHqHiCCyME4uDhtSthws6Hr5qfLuI5BAcdTjRe8rM9fDuOKp/VpuzXwv9D668JceFdF7/wChQf8Aota1qrabYJpenWtlEWaK2iSFC5yxVQAM+/FWa2PsForDZpUgieWRtsaKWZvQAZNeHH9uL4GDr8QrH/wGuP8A43Xs+tc6Nf8AH/LvJ/6Ca/n8ckO3pmok7Hk4/GTwvLyJO99z9p9H/bM+C+v6tY6ZYePLK5v76dLa3gW3nBkkdgqqMx45JA5r2g1+EPwS5+NHgDPP/FQWH/pQlfu8epoi7l4DFTxUZOaWnYBXwl/wVe/5En4fe2p3P/okV9218Jf8FXufA/w//wCwnc/+iRTlsaZh/u0/66nb/wDBNS5Or/svz2Ux3pBrF7bbT2VlR8fnIa/K/U7YWmp3kA6RTPH+TEf0r9S/+CZCGy/ZpvriT5UfXbyUH1URxAn/AMdNflrq04utVvpweJbiSQfixP8AWspbI+fxn+70PR/oVSR0r7d/4JU+H3u/ij401ooTFZaRHa7uwaWYN/KE18QkY5r9T/8AgmN8Pn8M/A3UPEc8ZSbxJqLyxEjrBCPLQ/8Affmn8aI7mWWw58THy1PsGiiitz7UKKKKACiilFACUUUUAFHWiigAooooABXw7/wU0+AzeJfCVh8TNJt99/oafZdUWMcvZs2UkP8A1zcnP+y5P8NfcVVtT0y01rTbrT763ju7K6iaCeCVdySRsCGVh3BBIpNX0OfEUVXpum+p/PuBQRXtn7WX7OV9+zr8TJ9OjSWXwxqJa50a9YZDRZ5hY/348gH1G0968UFc70Pg6lOVKThJaoK0/C/ijVfBHiPTte0O9l03V9PmE9tdQnDI4/mCMgg8EEg9azcYprCkQm07o/Zj9k/9qvRv2kPCYWQxab4xsIwNS0oN17edFnlo2P4qTg9ifea/AjwX4z1v4eeJ7DxD4d1GbStYsX8yC5hPI9VI6MpHBU8Eda/Wj9lD9srQf2hdMj0nUjDonjq3jzPpxbEd2AOZbcnqO5T7y+45raMr6H1uBx6rJU6nxfn/AME+g9aP/Emv/wDr3k/9BNfz+N94/U1/QJrCltIvgBkmCTAH+6a/n8lVkkdSCrBiCCMEHNEzkzjen8/0Ow+CX/JafAH/AGMFh/6UJX7vnqa/CL4Jf8lo8Af9jBYf+lEdfu6epoga5P8ABP1QlfCX/BV448EfD/8A7Cdz/wCiRX3bXxN/wU28M3njPT/hPoOnoXvNT16SziCj+ORFUfzqpbHoY9Xw00vL80dJ+z+V+Dn/AAT4OtTjyJjol/q3PGXlMjRfmDH+dflGv3VzzgV+n/8AwUM8WWXwq/Zr8P8Aw70xxG+qNBp8cYOCLO1VWY492WJf+BGvy/JwM5+tZy00PncxajKFFfZSN/wJ4K1P4k+NNF8LaPGZdS1a6S1h7hdx5c/7KjLE+gNfut4E8G2Hw98F6J4Z0xPLsNJs4rOEYwSEUDcfckEn3Jr47/4JzfswTeDNHPxP8TWjQ6zqkBj0i1mXDW1q3WYg9Gk4x6J/vV9w1cVZXPYyzDOjTdSS1l+QUUUVZ7QZoNFH8qAClA5pKBQAcUUUUAFFFFAAeKKKKACiiigDgfjf8FvD/wAefAF74X8QRERyfvLW9jAMtnOAdsqH1GcEdCCQetfjT8aPgt4l+BXji68NeJbXy5ky9teRg+ReQ54ljPcHuOqng1+6nWuB+NPwQ8K/HnwfL4f8UWXnRgl7W8iwtxZy4x5kbdj6g8EcEGplG55eNwSxK5o6SR+FucHFOxkV7V+0Z+yj4y/Z01Zm1G3bVvDMr7bXX7SM+S2eiyjnyn9jwexNeKbqwaPj6lOVKTjNWY0qfwqxp+oXmj6hbX1jczWd7bSLLBcQOUkicHIZWHII9RUanNB5NIz2P0U/Ze/4KOW1/HaeGfizMtpdjEVv4mRcRS9gLlR9w/8ATQfKe4XqfW/2hf2IvAv7Qts/iTQJ7fw94nuU81NW08CS1vsjIMqKcNn/AJ6KQ3ru6V+R5Ga9i+A/7WHxB/Z9uUh0LUf7Q0Dduk0LUSZLVvUpzmJvdSPcGtFLoz2qOPjOPssUuZd+psW/7PPjv4DfHvwBb+LtEkt7R/EdglvqdrmWzn/0hMbZAMA/7LYb2r9lD1r5a+EH/BQH4W/FmCCw8RSr4O1lyubTWSGtWcEEFJ8beCARv2mvqCyvLfUrWK5tLiK6tpV3JNC4dHHqCOCKuKXQ9vA0qVNSdGV0/wACWuG8c/Dqx8VeNvBXibUZY0tfCkl3fIkpwvmvEI1ck8AIpds+uK7mvAv2n/CnxM+MGlt8P/BCQeHtDvkH9s+Jr+baGiP/AC7wRrl2z/E2FGPlzycUztrO0L2v5H5t/th/HYfHv4z3+q2MrSeHtPX+ztIXs8SscyY9ZHJb6bR2r379jL9gu81y9sPHXxN09rTSYys+neHrlcSXR6rJcKfux9wh5bvgcN9J/s//ALCngD4HzW+q3UZ8W+KYsMupalGPLgb1hh5VD/tHc3oRX0hUqPVnkUMvcqjrYnVvWwKAihVACgYAA4AooxmuX8dfFLwh8MrBrzxX4k03QYAMj7ZcKjv/ALqfeY+wBqz3G1FXbsdRmmySJEFLuqbiFG44yT0H1r5D1f8Ab1l+I3iUeEfgd4OvPGuuy8f2lqCG2sbdc481x97YPVtntnpXuHwq+F2uaKU1/wAf+Im8XeNZV+aZF8qx08HrHaQDhR2MhG9u5A4pXOeGIjVdqeq79P8Ag/I9OooopnSFFFAoAKKKOlABRRRQAZoNGKKACiiigAooooAq6ppdlrenXGn6jaQX1jcoY5ra5jEkcqnqrKeCPrXw/wDHv/gmXpGvSXOr/DC+j0G8bLtod+zNaOfSKTlo/ody/wC6K+6qKTSZz1sPTxCtUVz8IPiT8H/Gfwh1Q2Hi/wAO3uiSkkRyzR5hl90lXKP+BrkAc1/QFrGi6f4h06bT9VsbbUrGYbZLa7iWWNx6FWBBr5n+Jf8AwTm+E3jlpbjSLa88GXz879IlzBn3hfKgey7azcOx8/Wyma1pO/qfktkHpSE4r7S8cf8ABLjx7o5kk8L+ItH8Rwj7sV1vspyPodyf+PCvEPEv7HPxo8Ku4vPh7q1wi9ZNOVLtfr+6Zj+lRytHkzwlen8UGeNtgj611vgP4u+NvhfN5nhTxTquhDOTDaXLCJv96M5Q/iKqap8OPFeiMV1DwvrVgw6i506aP+a1jtpd3GcNZ3Cn0aJh/SlsYLng7q6Z9S+FP+Clvxf8Pqian/YniSNQATe2RikP/AomUf8Ajtej6b/wVf1dEAv/AIc2Uzd2ttVeMH6Bo2/nXw3B4c1a8IW30q/uGPQRWsjE/kK67QP2e/id4oKjS/h/4jug3R/7NlRP++mUD9au7O6ni8XtGTf4n2Bc/wDBWO5Kf6P8NYg/rLrBI/SGuS1z/gqd8Qb5GTSvCvh7SyejzGa5Yf8Ajyj9K4nwb/wTo+M/iho2vtK07w1bv1k1W+UsB/uRbz+eK+h/h5/wSu8PWDRXHjbxde6y45az0mIWsX0LtuYj6bafvM7YPMq210vkj5X8R/tlfHL4n3iabF4r1GOS5bZHYeHrcW7uT/CvlL5h/M16p8F/+Cdfjr4oX8Wv/E3ULnw1p8pEjwTyefqlwD2O7Iiz6sS3+zX6DfDT4HeBPg/aeT4Q8MWGjuV2vcxx77iQf7UrZdvxNdzVKPc76WWtvmxM3J9uhx3wu+EXhL4M+HE0Twjo0Gk2fDSug3S3DgY3yyH5nb3J47YFdjiiirPZjFRXLFWQUUUYoKCiigUAHtRRRQAUUA0dqACiijFABRRRQAUUUUAFFLSdaACilpKAAUUDmjvQAZprRI5yyKT6lRTqM0AAAUYAAHtQTRRQAUdKUUlABRS0negAo60GjrQAUucUlFAB3oopcUAJRRQOe9ABQKUUlAB3ooooAKKKKACiiigAooooAKKOtFABRRRigAoozSigBKKKKAFpKBRQAd6KDR0oAKKXqKQUAFHWigUAFFFAoA//2Q==";
+document.querySelectorAll('.logo-hpi').forEach(e => e.src = LOGO);
+document.getElementById('favicon').href = LOGO;
+const logoImg = new Image(); logoImg.src = LOGO;
+const V = id => document.getElementById(id).value;
+const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+function cekLain() {
+    document.getElementById('supplierLain').classList.toggle('hidden', V('supplier') !== 'NONE');
+    document.getElementById('itemLain').classList.toggle('hidden', V('jenisItem') !== 'NONE');
+}
+const kodeBar = id => id.replace(/[^A-Z0-9]/gi, '');
+function bacaID(t) {
+    t = t.trim().toUpperCase();
+    const m = t.match(/^#?RAS\W?(\d{4})\W?(\d{4,})$/);
+    return m ? `#RAS/${m[1]}/${m[2]}` : t;
+}
+function barcode(id, w) {
+    const c = document.createElement('canvas');
+    JsBarcode(c, kodeBar(id), { format: 'CODE128', width: w, height: 100, displayValue: false, margin: 10 * w });
+    return c;
+}
+let labelData, labelPages = [];
+function gambarLabel(d, ke, total) {
+    const c = document.getElementById('labelCanvas'), x = c.getContext('2d'), L = d.label || {};
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 800, 760); x.fillStyle = x.strokeStyle = '#000'; x.lineWidth = 3;
+    const T = (t, px, py, size, max, bold = true) => { x.font = `${bold ? 'bold ' : ''}${size}px Arial`; x.fillText(t, px, py, max); };
+    const garis = (a, b, e, f) => { x.beginPath(); x.moveTo(a, b); x.lineTo(e, f); x.stroke(); };
+    const wrap = (t, py, size, rows) => {
+        x.font = `bold ${size}px Arial`; let line = '', n = 0;
+        for (const word of t.split(' ')) {
+            if (x.measureText(line + word).width > 520 && line) { x.fillText(line, 25, py + n++ * (size + 6), 520); line = ''; if (n >= rows) return; }
+            line += word + ' ';
+        }
+        x.fillText(line, 25, py + n * (size + 6), 520);
+    };
+    x.drawImage(logoImg, 15, 8, 100, 100);
+    T('HPI-POU', 125, 70, 46, 230); T('RAS', 430, 62, 56, 130); T('Research and Agronomy Services', 125, 102, 22, 420);
+    T(d.id, 25, 175, 50, 520); x.drawImage(barcode(d.id, 3), 10, 185);
+    T('Ref/PO: ' + d.noPO, 25, 340, 24, 520, false); T('Departemen Research and Agronomy Services (RAS)', 25, 372, 20, 520);
+    garis(0, 390, 565, 390);
+    T('PENGIRIM: HPI-POU / RAS - ' + d.ptKebun, 25, 428, 22, 520);
+    wrap(`PENERIMA: ${L.Penerima || '-'}`, 466, 22, 2);
+    wrap(L.Alamat || '-', 540, 28, 3);
+    T('Ekspedisi: ' + (L.Ekspedisi || '-'), 25, 660, 24, 520);
+    wrap(`${d.kategori}: ${d.item} (${d.qty})`, 700, 22, 2);
+    garis(565, 0, 565, 760); [95, 200, 360, 465, 575].forEach(y => garis(565, y, 800, y));
+    T('Asal', 580, 25, 18); T('HPI-POU', 580, 75, 46, 205);
+    T('Tujuan', 580, 120, 18); T(L.Tujuan || '-', 580, 178, 56, 205);
+    T('Tanggal kirim', 580, 230, 20); T(d.tglKirim.slice(8), 580, 310, 80); T(d.tglKirim.slice(0, 7), 580, 345, 28);
+    T((L.Berat || '-') + ' kg', 580, 410, 44, 205); T(L.Dimensi || '-', 580, 446, 22, 205);
+    T(`${ke} / ${total}`, 580, 545, 60, 205);
+    T('Total biaya', 580, 610, 20); T(L.Biaya ? 'Rp' + (Number(L.Biaya.replace(/\D/g, '')) || 0).toLocaleString('id-ID') : '-', 580, 655, 34, 205);
+    return c.toDataURL();
+}
+function cetakLabel(id) {
+    labelData = database.find(i => i.id === id);
+    if (!window.JsBarcode) return alert("Pustaka barcode gagal dimuat. Cek internet.");
+    const n = Math.min(50, Math.max(1, parseInt(labelData.label?.Koli) || 1));
+    labelPages = [];
+    for (let k = n; k >= 1; k--) labelPages.unshift(gambarLabel(labelData, k, n));
+    document.getElementById('labelModal').style.display = 'flex';
+}
+async function printBiasa() {
+    const a = document.getElementById('printArea');
+    a.innerHTML = labelPages.map(u => `<img src="${u}">`).join('');
+    await Promise.all([...a.children].map(i => i.decode()));
+    window.print();
+}
+let btChar;
+async function printBluetooth() {
+    if (!navigator.bluetooth) return alert("Pakai Chrome/Edge (Android atau komputer) dengan HTTPS.");
+    const UUID = ['000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455', '0000ff00-0000-1000-8000-00805f9b34fb'];
+    try {
+        if (!btChar || !btChar.service.device.gatt.connected) {
+            const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: UUID });
+            const server = await dev.gatt.connect();
+            btChar = null;
+            for (const s of await server.getPrimaryServices()) {
+                btChar = (await s.getCharacteristics()).find(c => c.properties.write || c.properties.writeWithoutResponse);
+                if (btChar) break;
+            }
+            if (!btChar) throw new Error("Printer tidak dikenali.");
+        }
+        const W = +V('btLebar'), tspl = V('btMode') === 'tspl';
+        for (const url of labelPages) {
+            const im = new Image(); im.src = url; await im.decode();
+            const h = Math.round(760 * W / 800), extra = W < 800 ? 140 : 0;
+            const c = document.createElement('canvas'); c.width = W; c.height = h + extra;
+            const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height); x.drawImage(im, 0, 0, W, h);
+            if (extra) { const b = barcode(labelData.id, 2); x.drawImage(b, (W - b.width) / 2, h + 10); }
+            const px = x.getImageData(0, 0, W, c.height).data, row = W / 8, bits = new Uint8Array(row * c.height);
+            for (let p = 0; p < W * c.height; p++) if (px[p * 4] + px[p * 4 + 1] + px[p * 4 + 2] < 384) bits[p >> 3] |= 128 >> (p % 8);
+            const t = s => [...new TextEncoder().encode(s)];
+            const parts = tspl
+                ? [t(`SIZE ${W / 8} mm,${Math.ceil(c.height / 8)} mm\r\nGAP 2 mm,0\r\nCLS\r\nBITMAP 0,0,${row},${c.height},0,`), bits.map(v => ~v), t('\r\nPRINT 1\r\n')]
+                : [[27, 64, 29, 118, 48, 0, row & 255, row >> 8, c.height & 255, c.height >> 8], bits, [10, 10, 10, 10]];
+            const data = new Uint8Array(parts.flatMap(a => Array.from(a)));
+            for (let i = 0; i < data.length; i += 100) {
+                const chunk = data.slice(i, i + 100);
+                if (btChar.properties.write) await btChar.writeValueWithResponse(chunk);
+                else { await btChar.writeValueWithoutResponse(chunk); await new Promise(r => setTimeout(r, 20)); }
+            }
+        }
+    } catch (e) { alert("Print Bluetooth gagal: " + e.message); }
+}
+function hasilScan(t) {
+    const id = bacaID(t), d = database.find(i => i.id === id);
+    document.getElementById('verifyID').value = id;
+    document.getElementById('scanInfo').textContent = d ? `${d.ptKebun} | ${d.item} | ${d.status}` : 'ID tidak ditemukan di perangkat ini.';
+    if (d) document.getElementById('penerima').focus();
+}
+let scanner;
+async function stopScan() {
+    const s = scanner; scanner = null;
+    if (s) { try { await s.stop(); s.clear(); } catch (e) {} }
+}
+async function scanKamera() {
+    if (scanner) return stopScan();
+    if (!window.Html5Qrcode) return alert("Pustaka scan gagal dimuat. Cek internet.");
+    scanner = new Html5Qrcode('reader');
+    try {
+        await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 100 } }, t => { stopScan(); hasilScan(t); });
+    } catch (e) { scanner = null; alert("Kamera scan tidak bisa dibuka: " + e); }
+}
+// Scanner USB = keyboard yang mengetik cepat lalu Enter
+let buf = '', last = 0;
+document.addEventListener('keydown', e => {
+    if (e.target.id === 'verifyID') { if (e.key === 'Enter') hasilScan(e.target.value); return; }
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (Date.now() - last > 80) buf = '';
+    last = Date.now();
+    if (e.key.length === 1) buf += e.key;
+    else if (e.key === 'Enter' && /RAS/i.test(buf)) { e.preventDefault(); showSection('main-input'); hasilScan(buf); buf = ''; }
+});
+</script>
+</body>
+</html>
